@@ -1,5 +1,35 @@
 # Hardcase
 
+**Does a fine-tuned search model put more relevant scientific papers near the top?**
+
+Across **300 held-out queries**, the validation-selected `hard_contrastive` model scored **0.6602** and the original encoder scored **0.6451** on mean nDCG@10. This metric gives more credit when relevant papers appear near the top.
+
+The paired difference was +0.0151, with a grouped 95% bootstrap interval of +0.0058 to +0.0254. That comparison alone cannot isolate the effect of choosing harder negatives. [Inspect the frozen report](evidence/evaluation/report.json) or [check the independent audit](evidence/evaluation/independent-audit.json).
+
+[**Compare rankings**](https://mekala27-45.github.io/hardcase/#compare) · [Study design](docs/PREREGISTRATION.md) · [Results](RESULTS.md) · [Reproduction](#reproduction)
+
+[![Hardcase scientific search workbench, recorded in dark mode](https://raw.githubusercontent.com/mekala27-45/hardcase/7550122bc062cf080e99339abfca9c61c76a8fe0/evidence/frontend/search-1440-dark.png)](https://mekala27-45.github.io/hardcase/)
+
+Try the same scientific query with both models. Look for a paper that changes rank and inspect the two result lists. The [comparison guide](docs/COMPARISON.md) explains how to check each response. A single live query has no relevance labels, so it cannot change the benchmark score.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["Training queries and candidate papers"] --> B["Contrastive training"]
+    A --> C["Training with teacher scores"]
+    B --> D["Select on validation data"]
+    C --> D
+    D --> E["Freeze checkpoint and ONNX export"]
+    E --> F["Evaluate held-out rankings"]
+    G["Original encoder"] --> F
+    F --> H["Paired comparison and independent audit"]
+```
+
+The checkpoint is fixed before the test labels are opened. Live search uses the exported model through a separate serving path. [Training selection](evidence/training/selection.json) · [Serving checks](docs/LIVE-DEPLOYMENT.md)
+
+## Scope
+
 Portfolio retrieval training experiment on a frozen scientific benchmark.
 Rankings indicate benchmark relevance, not claim truth or clinical advice.
 Training, teacher supervision, held-out quality and live serving evidence
@@ -18,6 +48,9 @@ Public learned search has verified browser, separate-client and independent data
 
 ## Observed preparation
 
+<details>
+<summary>View the inventory, validation baselines and teacher data</summary>
+
 frozen_preparation | verified inventory | 5183 documents | denominator 1 | corpus | data_inventory | 2026-11-05T21:09:38.304237+00:00 to 2026-11-05T21:19:09.579199+00:00 | source evidence/preparation/prepare.json (1af8773e8f86c7217c86d94d484f9b264eacb7b35578b07241ce60f6e39c3ecf)
 
 frozen_preparation | verified inventory | 638 queries | denominator 1 | fit | data_inventory | 2026-11-05T21:09:38.304237+00:00 to 2026-11-05T21:19:09.579199+00:00 | source evidence/preparation/prepare.json (1af8773e8f86c7217c86d94d484f9b264eacb7b35578b07241ce60f6e39c3ecf)
@@ -31,6 +64,8 @@ base_encoder | mean nDCG@10 | 0.68090309 nDCG@10 | denominator 146 | validation 
 bm25 | mean nDCG@10 | 0.61139123 nDCG@10 | denominator 146 | validation | retrieval_quality | 2026-11-05T21:09:38.304237+00:00 to 2026-11-05T21:19:09.579199+00:00 | source evidence/preparation/prepare.json (1af8773e8f86c7217c86d94d484f9b264eacb7b35578b07241ce60f6e39c3ecf)
 
 cross_encoder | executed pair count | 3625 pairs | denominator 1 | fit | teacher_supervision | 2026-11-05T21:16:37.446777+00:00 to 2026-11-05T21:19:09.443826+00:00 | source evidence/preparation/teacher-receipt.json (15174e3fd45f4d36ef901e00a128e0308402582a3ef76d8408d150346b522187)
+
+</details>
 
 ## Reproduction
 
@@ -49,6 +84,9 @@ Source code is MIT licensed. Dataset and model rights remain separate; see THIRD
 The [Compare view](https://mekala27-45.github.io/hardcase/#compare) runs bounded, serial baseline/candidate pairs with alias snapshots, persisted receipt verification and explicit failure states. It shows shared documents, rank changes and a browser-only reciprocal-rank fusion preview. Downloadable reports omit raw query text and credentials. These unlabeled diagnostics do not alter the frozen study, select a checkpoint or establish quality. See [the comparison guide](docs/COMPARISON.md).
 
 ## First frozen held-out result
+
+<details>
+<summary>View full rankings, recall, denominators and uncertainty bounds</summary>
 
 bm25 | mean per-query ndcg10 | 0.63225475 ndcg10 | denominator 300 | held-out test | retrieval_quality | 2026-11-14T02:23:51.016206+00:00 to 2026-11-14T02:48:17.685598+00:00 | source evidence/evaluation/report.json (9f5e4a99b3f5e916b245ce73b415c9a8d753d15eb56141e4a8a28f0483b67ae0)
 
@@ -90,6 +128,12 @@ None of the prespecified secondary contrasts clears the 0.05 BH-adjusted thresho
 
 INT8 executed on this evaluation worker. Its earlier failures on other CPU workers remain in compatibility evidence; this successful run neither erases those failures nor changes the pretest float32 serving selection.
 
+</details>
+
+<details>
+<summary>View training budgets, checkpoint selection and export parity</summary>
+
+
 ## Completed training and frozen validation selection
 
 The selected candidate is hard_contrastive. Its checkpoint identity and validation-only selection are retained in [the selection manifest](evidence/training/selection.json). The comparison below uses development validation; it is not held-out quality.
@@ -120,3 +164,5 @@ candidate_float32 | mean symmetric-export nDCG@10 | 0.69854383 nDCG@10 | denomin
 
 candidate_int8 | mean symmetric-export nDCG@10 | 0.69949976 nDCG@10 | denominator 146 | validation | retrieval_quality | 2026-11-05T22:44:46.538795+00:00 to 2026-11-05T22:54:38.417064+00:00 | source evidence/export/selection.json (d80c018f2e4c50d010258acd8069e94385118a5eeedc827cd20edd5268b7128f)
 
+
+</details>

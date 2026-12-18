@@ -30,6 +30,68 @@ def current_state():
     return text+'Training, evaluation, public runtime checks and exploratory comparisons remain separate evidence.'
 
 
+def comparison_summary(study):
+    """Summarize only the predeclared contrast, never the best observed arm."""
+    primary = study.get('primary', {})
+    estimate = primary.get('estimate')
+    if study.get('status') != 'completed' or primary.get('status') != 'completed' or not estimate:
+        return 'The primary held-out comparison is incomplete. See the evidence below for its status.'
+
+    rows = {row['method']: row for row in study['methods'] if row['status'] == 'completed'}
+    candidate, reference = primary['left'], primary['right']
+    count = estimate['queries']
+    if (candidate != study['candidate'] or reference != 'base_encoder'
+            or any(name not in rows or rows[name]['planned_queries'] != count
+                   for name in (candidate, reference))):
+        return 'The primary comparison needs matching candidate and baseline results.'
+
+    return (
+        f"Across **{count:,} held-out queries**, the validation-selected `{candidate}` model "
+        f"scored **{rows[candidate]['ndcg10']:.4f}** and the original encoder scored "
+        f"**{rows[reference]['ndcg10']:.4f}** on mean nDCG@10. This metric gives more credit "
+        "when relevant papers appear near the top.\n\n"
+        f"The paired difference was {estimate['mean_difference']:+.4f}, with a grouped 95% "
+        f"bootstrap interval of {estimate['lower']:+.4f} to {estimate['upper']:+.4f}. "
+        "That comparison alone cannot isolate the effect of choosing harder negatives. "
+        "[Inspect the frozen report](evidence/evaluation/report.json) or "
+        "[check the independent audit](evidence/evaluation/independent-audit.json)."
+    )
+
+
+def review_guide(study):
+    return f"""# Hardcase
+
+**Does a fine-tuned search model put more relevant scientific papers near the top?**
+
+{comparison_summary(study)}
+
+[**Compare rankings**](https://mekala27-45.github.io/hardcase/#compare) · [Study design](docs/PREREGISTRATION.md) · [Results](RESULTS.md) · [Reproduction](#reproduction)
+
+[![Hardcase scientific search workbench, recorded in dark mode](https://raw.githubusercontent.com/mekala27-45/hardcase/7550122bc062cf080e99339abfca9c61c76a8fe0/evidence/frontend/search-1440-dark.png)](https://mekala27-45.github.io/hardcase/)
+
+Try the same scientific query with both models. Look for a paper that changes rank and inspect the two result lists. The [comparison guide](docs/COMPARISON.md) explains how to check each response. A single live query has no relevance labels, so it cannot change the benchmark score.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["Training queries and candidate papers"] --> B["Contrastive training"]
+    A --> C["Training with teacher scores"]
+    B --> D["Select on validation data"]
+    C --> D
+    D --> E["Freeze checkpoint and ONNX export"]
+    E --> F["Evaluate held-out rankings"]
+    G["Original encoder"] --> F
+    F --> H["Paired comparison and independent audit"]
+```
+
+The checkpoint is fixed before the test labels are opened. Live search uses the exported model through a separate serving path. [Training selection](evidence/training/selection.json) · [Serving checks](docs/LIVE-DEPLOYMENT.md)
+
+## Scope
+
+"""
+
+
 def main():
     statement=Path('docs/STATEMENT.txt').read_text().strip()
     prep=load_json('evidence/preparation/prepare.json')
@@ -44,11 +106,12 @@ def main():
     measurements.append(observation(teacher['pairs'],'cross_encoder','teacher_supervision','fit','executed pair count',1,'pairs','evidence/preparation/teacher-receipt.json',teacher['started_at'],teacher['ended_at']))
     rendered='\n\n'.join(render_measurement(m) for m in measurements)
     atomic_json('evidence/claims/preparation.json',measurements)
-    readme='# Hardcase\n\n'+statement+'\n\nA controlled study of selective retrieval-encoder fine-tuning, mined weak negatives and teacher distillation, with an inspectable ONNX serving path.\n\n[Open the workbench](https://mekala27-45.github.io/hardcase/) | [Completion evidence](RESULTS.md) | [Specification](docs/SPEC.md) | [Operations](OPERATIONS.md)\n\n## Current execution state\n\n'+current_state()+'\n\n[Actual training workflow](https://github.com/mekala27-45/hardcase/actions/runs/42113390181)\n\n## Observed preparation\n\n'+rendered+'\n\n## Reproduction\n\nRead OPERATIONS.md before executing a stage. Frozen inputs are retained under [input-assets-42109854166](https://github.com/mekala27-45/hardcase/releases/tag/input-assets-42109854166); verify requests/retain.json hashes before use. The test vault is excluded from training. Selected model assets and independent rankings are linked only after their runs complete.\n\n## Limits\n\nThis is a portfolio project, not employment experience or a medical product. The teacher is weak supervision. Published qrels can be incomplete, pretrained exposure is unknown and a single seed does not establish training stability. A completed negative result is valid.\n\n## Rights\n\nSource code is MIT licensed. Dataset and model rights remain separate; see THIRD_PARTY_NOTICES.md.\n'
-    readme+='\n## Paired diagnostic workbench\n\nThe [Compare view](https://mekala27-45.github.io/hardcase/#compare) runs bounded, serial baseline/candidate pairs with alias snapshots, persisted receipt verification and explicit failure states. It shows shared documents, rank changes and a browser-only reciprocal-rank fusion preview. Downloadable reports omit raw query text and credentials. These unlabeled diagnostics do not alter the frozen study, select a checkpoint or establish quality. See [the comparison guide](docs/COMPARISON.md).\n'
+    state = current_state()
     study=load_json('evidence/evaluation/report.json') if Path('evidence/evaluation/report.json').exists() else {}
+    readme=review_guide(study)+statement+'\n\nA controlled study of selective retrieval-encoder fine-tuning, mined weak negatives and teacher distillation, with an inspectable ONNX serving path.\n\n[Open the workbench](https://mekala27-45.github.io/hardcase/) | [Completion evidence](RESULTS.md) | [Specification](docs/SPEC.md) | [Operations](OPERATIONS.md)\n\n## Current execution state\n\n'+state+'\n\n[Actual training workflow](https://github.com/mekala27-45/hardcase/actions/runs/42113390181)\n\n## Observed preparation\n\n<details>\n<summary>View the inventory, validation baselines and teacher data</summary>\n\n'+rendered+'\n\n</details>\n\n## Reproduction\n\nRead OPERATIONS.md before executing a stage. Frozen inputs are retained under [input-assets-42109854166](https://github.com/mekala27-45/hardcase/releases/tag/input-assets-42109854166); verify requests/retain.json hashes before use. The test vault is excluded from training. Selected model assets and independent rankings are linked only after their runs complete.\n\n## Limits\n\nThis is a portfolio project, not employment experience or a medical product. The teacher is weak supervision. Published qrels can be incomplete, pretrained exposure is unknown and a single seed does not establish training stability. A completed negative result is valid.\n\n## Rights\n\nSource code is MIT licensed. Dataset and model rights remain separate; see THIRD_PARTY_NOTICES.md.\n'
+    readme+='\n## Paired diagnostic workbench\n\nThe [Compare view](https://mekala27-45.github.io/hardcase/#compare) runs bounded, serial baseline/candidate pairs with alias snapshots, persisted receipt verification and explicit failure states. It shows shared documents, rank changes and a browser-only reciprocal-rank fusion preview. Downloadable reports omit raw query text and credentials. These unlabeled diagnostics do not alter the frozen study, select a checkpoint or establish quality. See [the comparison guide](docs/COMPARISON.md).\n'
     if study:
-        readme+='\n## First frozen held-out result\n\n'
+        readme+='\n## First frozen held-out result\n\n<details>\n<summary>View full rankings, recall, denominators and uncertainty bounds</summary>\n\n'
         for row in study.get('methods',[])+study.get('exports',[]):
             if row['status']!='completed':
                 readme+=row['method']+': incomplete; no complete quality estimate.\n\n'
@@ -65,6 +128,7 @@ def main():
             readme+='\nNone of the prespecified secondary contrasts clears the 0.05 BH-adjusted threshold. This study does not establish an advantage from hard-negative mining over uniform training or from distillation over hard-negative training. The validation-selected candidate remains fixed even when another arm has a higher test mean.\n'
         if any(r['method']=='candidate_int8' and r['status']=='completed' for r in study.get('exports',[])):
             readme+='\nINT8 executed on this evaluation worker. Its earlier failures on other CPU workers remain in compatibility evidence; this successful run neither erases those failures nor changes the pretest float32 serving selection.\n'
+        readme+='\n</details>\n'
     training_path=Path('evidence/training/selection.json')
     if training_path.exists():
         trained=load_json(training_path)
@@ -86,7 +150,7 @@ def main():
             for method,result in exported['validation'].items():
                 item=observation(result['ndcg10'],method,'retrieval_quality','validation','mean symmetric-export nDCG@10',result['queries'],'nDCG@10','evidence/export/selection.json',window['started_at'],window['ended_at'])
                 training_text+=render_measurement(item)+'\n\n'
-        readme+=training_text
+        readme+='\n<details>\n<summary>View training budgets, checkpoint selection and export parity</summary>\n\n'+training_text+'\n</details>\n'
     write('README.md',readme)
     split=load_json('evidence/preparation/split.json')
     for method in ['base_encoder']+config['arms']:
