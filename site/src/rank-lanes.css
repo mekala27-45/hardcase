@@ -1,0 +1,49 @@
+.rank-lanes {
+  margin: 28px 0;
+  border-block: 2px solid var(--ink);
+  padding: 24px 0;
+  min-width: 0;
+}
+.rank-lanes .lanes {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: clamp(10px,3vw,40px);
+  margin-top: 18px;
+}
+.rank-lanes .lane { min-width: 0; }
+.rank-lanes .lane h3 {
+  font: 600 clamp(15px,2vw,23px) Fahkwang,sans-serif;
+  border-bottom: 3px solid var(--slot1);
+  padding-bottom: 12px;
+}
+.rank-lanes .lane + .lane h3 { border-color: var(--slot5); }
+.rank-lanes button {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  align-items: baseline;
+  padding: 14px 8px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.rank-lanes b { font: 600 15px monospace; min-width: 2ch; }
+.rank-lanes button[aria-pressed=true] {
+  background: var(--ink);
+  color: var(--raised);
+}
+.rank-lanes output {
+  display:block;
+  background:var(--raised);
+  padding: 16px;
+  margin-top:16px;
+  border-left:4px solid var(--slot5);
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+@media(max-width:580px){
+  .rank-lanes button{flex-direction:column;gap:4px;font-size:15px;padding:10px 5px}
+  .rank-lanes button span{max-width:100%}
+}
