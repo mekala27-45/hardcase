@@ -11,12 +11,12 @@
   margin-top: 18px;
 }
 .rank-lanes .lane { min-width: 0; }
-.rank-lanes .lane h3 {
+.rank-lanes .lane :is(h2,h4) {
   font: 600 clamp(15px,2vw,23px) Fahkwang,sans-serif;
   border-bottom: 3px solid var(--slot1);
   padding-bottom: 12px;
 }
-.rank-lanes .lane + .lane h3 { border-color: var(--slot5); }
+.rank-lanes .lane + .lane :is(h2,h4) { border-color: var(--slot5); }
 .rank-lanes button {
   display: flex;
   width: 100%;

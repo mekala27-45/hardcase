@@ -22,7 +22,8 @@ function lanes(items:LaneItem[],sample=false){
   const column=(key:'base_rank'|'learned_rank',label:string)=>{
     const ordered=items.map((item,i)=>({item,i,rank:item[key]}))
       .filter(r=>r.rank!==null).sort((a,b)=>a.rank!-b.rank!);
-    return '<div class="lane"><h3>'+label+'</h3>'+ordered.map(({item,i,rank})=>
+    const heading=sample?'h2':'h4';
+    return '<div class="lane"><'+heading+'>'+label+'</'+heading+'>'+ordered.map(({item,i,rank})=>
       '<button type="button" data-paper="'+i+'" data-before="'+(item.base_rank??'')+'" data-after="'+(item.learned_rank??'')+'" aria-pressed="false"><b>'+rank+'</b><span>'+esc(item.title)+'</span></button>'
     ).join('')+'</div>';
   };
